@@ -6,10 +6,12 @@
 
 模拟客户为草木间线香作坊。香型契约、粉料损耗回归、等效替料验证、制单；过敏成分声明不一致则冻结工单。
 
-- 香型契约 `scent_orders`，字段为 `title`（订单名称）、`grams`（目标干料 g）、`scent`（香型）、`declaration`（标签原文集合）、`dryer`（干燥架）、`state`（订单状态）、`hold_reason`（冻结说明）。模型约束位于 `backend/domain/scent_orders_model.py`，规则位于 `scent_orders_service.py`。
+- 香型契约 `scent_orders`，字段为 `title`（订单名称）、`grams`（目标干料 g）、`minimum_g`（约定最低干重 g，留空同目标）、`scent`（香型）、`declaration`（标签原文集合）、`dryer`（干燥架）、`state`（订单状态）、`hold_reason`（冻结说明）。模型约束位于 `backend/domain/scent_orders_model.py`，规则位于 `scent_orders_service.py`。
 - 粉料批与耗量 `powder_lots`，字段为 `material`（供应批物料）、`scent`（香型）、`declaration`（标签原文集合）、`moisture`（含水百分比）、`batch_grams`（实物余量 g）、`reserved_grams`（已保留 g）。模型约束位于 `backend/domain/powder_lots_model.py`，规则位于 `powder_lots_service.py`。
 - 耗量评估单 `loss_sheets`，字段为 `order_ref`（订单）、`primary_lot`（参考实物批）、`need_g`（计划公斤换算 g）、`loss_g`（预测干燥损耗 g）、`features`（预测与验证证据）。模型约束位于 `backend/domain/loss_sheets_model.py`，规则位于 `loss_sheets_service.py`。
-- 替料制单与核销 `blend_cards`，字段为 `order_ref`（实际订单）、`sheet`（耗量凭证）、`lots`（批号及保留克数）、`grams`（出库累计 g）、`labels`（沿用的标签原文）、`state`（制单状态）。模型约束位于 `backend/domain/blend_cards_model.py`，规则位于 `blend_cards_service.py`。
+- 替料制单与核销 `blend_cards`，字段为 `order_ref`（实际订单）、`sheet`（耗量凭证）、`lots`（批号及保留克数）、`grams`（出库累计 g）、`issued_g`（核销登记实领 g）、`labels`（沿用的标签原文）、`state`（制单状态）。模型约束位于 `backend/domain/blend_cards_model.py`，规则位于 `blend_cards_service.py`。
+- 实称记录 `weighings`，字段为 `code`（称重编号）、`order_ref`（订单）、`dry_g`（实称干重 g）、`late`（是否交货后晚到）、`short_g`（记欠交 g）、`weighed_at`（入账时间）。规则位于 `weighings_service.py`。
+- 交货放行 `deliveries`，字段为 `code`（交货单号）、`order_ref`（订单）、`card`（核销制单）、`basis`（放行依据：免称放行/实称放行）、`released_g`（放行干重 g）、`minimum_g`（约定最低干重 g）、`evidence`（放行依据快照）、`short_g`（晚到欠交累计 g）。规则位于 `deliveries_service.py`，推算位于 `release_rules.py`。
 
 团队为模拟的9 人香材作坊按香型契约安排小批制单。
 
@@ -24,7 +26,9 @@
 3. 10:15 操作员归档 LS-024，计划总克数由模型给出。
 4. 10:30 尝试使用同香型的 LT-X9，却发现其标签写胶粉7，制单被冻结。
 5. 11:10 复核员撤回冲突材料后解冻。选择同原文标签的 LT-A1 与 LT-A2，分别保留足量。
-6. 14:00 称料后核销 BC-024，实物库存扣减，只执行一次。
+6. 14:00 称料后核销 BC-024，登记实领克数，实物库存扣减，只执行一次。
+7. 14:10 无实称也能交货：实领克数减预测损耗、再减同架留出损耗低估量的九成分位，达到约定最低干重即免称放行；交货页保留当时的放行依据快照。
+8. 16:30 若交货后晚到的称重短于约定最低干重，另记欠交克数；称重编号重试不会重复记欠。
 
 ## 启动
 
@@ -54,8 +58,10 @@ Compose 运行 Nginx、Python FastAPI、独立 Redis 消费进程、SQL 数据�
 | 粉料批与耗量 | `/powder_lots` /powder_lots/receive-lot | `frontend/src/pages/powder_lots.js` |
 | 耗量评估单 | `/loss_sheets` /loss_sheets/estimate-loss，/loss_sheets/file-loss | `frontend/src/pages/loss_sheets.js` |
 | 替料制单与核销 | `/blend_cards` /blend_cards/allocate，/blend_cards/close-weighing | `frontend/src/pages/blend_cards.js` |
+| 实称记录 | `/weighings` /weighings/record | `frontend/src/pages/weighings.js` |
+| 足重免称交货 | `/deliveries` /deliveries/deliver | `frontend/src/pages/deliveries.js` |
 
-SQL 实体与约束在 `backend/domain` 下维护。前端使用原生 ES modules。核心算子为 HistGradientBoostingRegressor。280 条训练、80 条末段留出，展示耗量 MAE、人工固定比例基线和输入哈希。以整数克向上取整为领料量。
+SQL 实体与约束在 `backend/domain` 下维护。前端使用原生 ES modules。核心算子为 HistGradientBoostingRegressor。280 条训练、80 条末段留出，展示耗量 MAE、人工固定比例基线和输入哈希。以整数克向上取整为领料量。免称放行使用末段留出样本按干燥架分组，取「实际损耗 − 预测损耗」的 90 分位作为损耗低估量。
 
 全部是模拟采购标签、订单和历史测重。标签比较是文本集合的业务核对，不是成分检验、健康指导或使用建议。
 

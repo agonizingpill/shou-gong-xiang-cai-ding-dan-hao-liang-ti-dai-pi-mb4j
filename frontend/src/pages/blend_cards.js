@@ -29,6 +29,10 @@
       "label": "出库累计 g"
     },
     {
+      "name": "issued_g",
+      "label": "实领 g"
+    },
+    {
       "name": "labels",
       "label": "沿用的标签原文"
     },
@@ -89,9 +93,16 @@
           "label": "制单号",
           "kind": "text",
           "initial": "BC-024"
+        },
+        {
+          "name": "issued_g",
+          "label": "实领克数（留空取保留合计）",
+          "kind": "int",
+          "initial": "",
+          "optional": true
         }
       ],
-      "help": "核销后减实物库存和已保留克数，不能重复扣料。",
+      "help": "核销后减实物库存和已保留克数，不能重复扣料。实领克数用于足重免称。",
       "roles": [
         "reviewer"
       ],

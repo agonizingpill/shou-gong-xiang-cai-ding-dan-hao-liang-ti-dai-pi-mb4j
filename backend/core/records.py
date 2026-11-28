@@ -14,6 +14,13 @@ def get(conn, table, key, lock=False):
         raise HTTPException(404, detail=f'找不到 {key}')
     return dict(row)
 
+def find(conn, table, lock=False, **filters):
+    query = select(table).filter_by(**filters)
+    if lock:
+        query = query.with_for_update()
+    row = conn.execute(query).mappings().first()
+    return None if row is None else dict(row)
+
 def scan(conn, table):
     return [dict(row) for row in conn.execute(select(table).order_by(table.c.code)).mappings()]
 

@@ -11,6 +11,7 @@ from domain.blend_cards_model import blend_cards
 def receive_order(conn, user, data):
     from domain.incense_rules import label_set
     need(80 <= data.grams <= 1200,'订单须在 80–1200 克')
+    need(data.minimum_g is None or 1 <= data.minimum_g <= data.grams,'约定最低干重须在 1 克至目标干料之间')
     need(data.scent in {'WOOD','PAPER'} and data.dryer in {'rack-a','rack-b'},'香型或干燥架未登记')
     labels = label_set(data.declaration)
     return insert(conn,scent_orders,**(data.model_dump() | {'declaration':sorted(labels),'state':'待耗量','hold_reason':None}))

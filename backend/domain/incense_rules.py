@@ -58,18 +58,24 @@ def allocate(conn,data):
     return card
 
 
-def finish(conn,code):
+def finish(conn,code,issued_g=None):
     card = get(conn,blend_cards,code,lock=True)
     need(card['state']=='已保留','每张保留制单仅能核销一次')
     order = get(conn,scent_orders,card['order_ref'],lock=True)
     need(order['state']=='已制单','订单已变更，请核对制单凭证')
     lines = material_lines(card['lots'])
+    issued = card['grams'] if issued_g is None else issued_g
+    need(0<issued<=card['grams'],'实领克数须大于 0 且不超过保留出库克数')
     locked = {ref:get(conn,powder_lots,ref,lock=True) for ref in sorted(lines)}
     for ref,grams in lines.items():
         lot = locked[ref]
         need(lot['reserved_grams']>=grams and lot['batch_grams']>=grams,'库存保留凭证损坏')
+    # 实领少于保留时按制单列出的批号顺序扣足实领克数，未领出的保留一并释放回库存。
+    remaining = issued
     for ref,grams in lines.items():
         lot = locked[ref]
-        update(conn,powder_lots,ref,batch_grams=lot['batch_grams']-grams,reserved_grams=lot['reserved_grams']-grams)
+        taken = min(grams, remaining)
+        remaining -= taken
+        update(conn,powder_lots,ref,batch_grams=lot['batch_grams']-taken,reserved_grams=lot['reserved_grams']-grams)
     update(conn,scent_orders,order['code'],state='已核销')
-    return update(conn,blend_cards,code,state='已核销')
+    return update(conn,blend_cards,code,state='已核销',issued_g=issued)

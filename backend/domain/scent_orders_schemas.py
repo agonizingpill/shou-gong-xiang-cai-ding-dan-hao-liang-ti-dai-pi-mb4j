@@ -7,6 +7,7 @@ class ReceiveOrder(BaseModel):
     code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
     grams: int
+    minimum_g: int | None = None
     scent: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
     declaration: list | dict
     dryer: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]

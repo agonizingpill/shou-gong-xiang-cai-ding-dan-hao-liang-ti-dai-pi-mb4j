@@ -15,4 +15,4 @@ def allocate(conn, user, data):
 
 def close_weighing(conn, user, data):
     from domain.incense_rules import finish
-    return finish(conn,data.code)
+    return finish(conn,data.code,data.issued_g)

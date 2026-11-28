@@ -21,6 +21,10 @@
       "label": "目标干料 g"
     },
     {
+      "name": "minimum_g",
+      "label": "约定最低干重 g"
+    },
+    {
       "name": "scent",
       "label": "香型"
     },
@@ -66,6 +70,13 @@
           "label": "目标干料克数",
           "kind": "int",
           "initial": 180
+        },
+        {
+          "name": "minimum_g",
+          "label": "约定最低干重（留空同目标）",
+          "kind": "int",
+          "initial": "",
+          "optional": true
         },
         {
           "name": "scent",
